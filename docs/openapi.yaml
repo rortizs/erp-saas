@@ -1,0 +1,2300 @@
+openapi: 3.0.3
+info:
+  title: ERP 2025 - Roles y Permisos API
+  description: |
+    API completa para gestión de roles, permisos y asignación de usuario-roles
+    en un sistema multi-tenant usando Laravel Sanctum y Spatie Laravel Permission.
+    
+    ## Características:
+    
+    - **Multi-tenancy**: Todas las operaciones están aisladas por tenant
+    - **Autenticación**: Laravel Sanctum con guard 'tenant_sanctum'
+    - **Autorización**: Sistema de permisos basado en Spatie Permission
+    - **Caché**: Limpieza automática de caché en operaciones de escritura
+    - **Validación**: Validación exhaustiva de datos de entrada
+    - **Paginación**: Soporte para paginación en listados
+    - **Filtros**: Múltiples opciones de filtrado y búsqueda
+    
+    ## Flujo de Autenticación:
+    
+    1. Obtener token de autenticación del endpoint de login
+    2. Incluir token en header: `Authorization: Bearer {token}`
+    3. Todas las operaciones se ejecutan en el contexto del tenant del usuario autenticado
+    
+    ## Permisos Requeridos:
+    
+    - `manage-roles`: Crear, editar, eliminar roles
+    - `view-roles`: Ver listado y detalles de roles
+    - `manage-permissions`: Crear, editar, eliminar permisos
+    - `view-permissions`: Ver listado y detalles de permisos
+    - `manage-user-roles`: Asignar/revocar roles a usuarios
+    - `view-user-roles`: Ver asignaciones de roles de usuarios
+    
+  version: '1.0.0'
+  contact:
+    name: ERP 2025 Development Team
+    email: dev@erp2025.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.erp2025.com
+    description: Servidor de producción
+  - url: https://staging-api.erp2025.com
+    description: Servidor de pruebas
+  - url: http://localhost:8000
+    description: Servidor de desarrollo local
+
+security:
+  - SanctumAuth: []
+
+tags:
+  - name: Roles
+    description: Gestión de roles del sistema
+  - name: Permisos
+    description: Gestión de permisos del sistema
+  - name: Usuario-Roles
+    description: Asignación de roles y permisos a usuarios
+  - name: Departamentos
+    description: Gestión de departamentos organizacionales
+  - name: Posiciones
+    description: Gestión de posiciones y cargos
+  - name: Usuarios
+    description: Gestión avanzada de usuarios
+
+paths:
+  /api/roles:
+    get:
+      tags: [Roles]
+      summary: Listar roles
+      description: |
+        Obtiene una lista paginada de roles con opciones de filtrado y búsqueda.
+        
+        **Permisos requeridos:** `view-roles`
+      parameters:
+        - name: search
+          in: query
+          description: Buscar por nombre o descripción
+          schema:
+            type: string
+            example: "admin"
+        - name: guard
+          in: query
+          description: Filtrar por guard
+          schema:
+            type: string
+            enum: [tenant_sanctum, web]
+            example: "tenant_sanctum"
+        - name: has_permissions
+          in: query
+          description: Filtrar roles con o sin permisos
+          schema:
+            type: boolean
+            example: true
+        - name: has_users
+          in: query
+          description: Filtrar roles con o sin usuarios asignados
+          schema:
+            type: boolean
+            example: false
+        - name: per_page
+          in: query
+          description: Número de elementos por página (máximo 100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+            example: 20
+        - name: page
+          in: query
+          description: Número de página
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+            example: 1
+      responses:
+        200:
+          description: Lista de roles obtenida exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Roles obtenidos exitosamente"
+                  data:
+                    type: object
+                    properties:
+                      current_page:
+                        type: integer
+                        example: 1
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Role'
+                      first_page_url:
+                        type: string
+                        example: "https://api.erp2025.com/api/roles?page=1"
+                      from:
+                        type: integer
+                        example: 1
+                      last_page:
+                        type: integer
+                        example: 3
+                      last_page_url:
+                        type: string
+                        example: "https://api.erp2025.com/api/roles?page=3"
+                      links:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            url:
+                              type: string
+                              nullable: true
+                            label:
+                              type: string
+                            active:
+                              type: boolean
+                      next_page_url:
+                        type: string
+                        nullable: true
+                        example: "https://api.erp2025.com/api/roles?page=2"
+                      path:
+                        type: string
+                        example: "https://api.erp2025.com/api/roles"
+                      per_page:
+                        type: integer
+                        example: 15
+                      prev_page_url:
+                        type: string
+                        nullable: true
+                      to:
+                        type: integer
+                        example: 15
+                      total:
+                        type: integer
+                        example: 42
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+    post:
+      tags: [Roles]
+      summary: Crear nuevo rol
+      description: |
+        Crea un nuevo rol en el sistema.
+        
+        **Permisos requeridos:** `manage-roles`
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoleRequest'
+      responses:
+        201:
+          description: Rol creado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Rol creado exitosamente"
+                  data:
+                    $ref: '#/components/schemas/Role'
+                  tenant_id:
+                    type: integer
+                    example: 1
+        400:
+          $ref: '#/components/responses/BadRequest'
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+  /api/roles/{role}:
+    get:
+      tags: [Roles]
+      summary: Obtener rol específico
+      description: |
+        Obtiene los detalles de un rol específico incluyendo permisos y usuarios asignados.
+        
+        **Permisos requeridos:** `view-roles`
+      parameters:
+        - name: role
+          in: path
+          required: true
+          description: ID del rol
+          schema:
+            type: integer
+            example: 1
+      responses:
+        200:
+          description: Detalles del rol obtenidos exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Rol obtenido exitosamente"
+                  data:
+                    $ref: '#/components/schemas/RoleDetailed'
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Roles]
+      summary: Actualizar rol
+      description: |
+        Actualiza un rol existente. No se pueden actualizar roles de sistema.
+        
+        **Permisos requeridos:** `manage-roles`
+      parameters:
+        - name: role
+          in: path
+          required: true
+          description: ID del rol
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoleRequest'
+      responses:
+        200:
+          description: Rol actualizado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Rol actualizado exitosamente"
+                  data:
+                    $ref: '#/components/schemas/Role'
+                  tenant_id:
+                    type: integer
+                    example: 1
+        400:
+          $ref: '#/components/responses/BadRequest'
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags: [Roles]
+      summary: Eliminar rol
+      description: |
+        Elimina un rol del sistema. No se pueden eliminar roles de sistema o roles con usuarios asignados.
+        
+        **Permisos requeridos:** `manage-roles`
+      parameters:
+        - name: role
+          in: path
+          required: true
+          description: ID del rol
+          schema:
+            type: integer
+            example: 1
+      responses:
+        200:
+          description: Rol eliminado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Rol eliminado exitosamente"
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          description: No se puede eliminar el rol
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "No se puede eliminar un rol del sistema"
+                errors:
+                  role: ["Este rol no puede ser eliminado"]
+                tenant_id: 1
+
+  /api/roles/{role}/permissions:
+    post:
+      tags: [Roles]
+      summary: Asignar permiso a rol
+      description: |
+        Asigna un permiso específico a un rol.
+        
+        **Permisos requeridos:** `manage-roles`
+      parameters:
+        - name: role
+          in: path
+          required: true
+          description: ID del rol
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                permission_id:
+                  type: integer
+                  description: ID del permiso a asignar
+                  example: 5
+              required:
+                - permission_id
+      responses:
+        201:
+          description: Permiso asignado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Permiso asignado exitosamente al rol"
+                  data:
+                    type: object
+                    properties:
+                      role:
+                        $ref: '#/components/schemas/RoleBasic'
+                      permission:
+                        $ref: '#/components/schemas/PermissionBasic'
+                      assigned_at:
+                        type: string
+                        format: date-time
+                        example: "2025-01-10T10:30:00Z"
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          description: El rol ya tiene este permiso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "El rol ya tiene este permiso"
+                tenant_id: 1
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags: [Roles]
+      summary: Revocar permiso de rol
+      description: |
+        Revoca un permiso específico de un rol.
+        
+        **Permisos requeridos:** `manage-roles`
+      parameters:
+        - name: role
+          in: path
+          required: true
+          description: ID del rol
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                permission_id:
+                  type: integer
+                  description: ID del permiso a revocar
+                  example: 5
+              required:
+                - permission_id
+      responses:
+        200:
+          description: Permiso revocado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Permiso revocado exitosamente del rol"
+                  data:
+                    type: object
+                    properties:
+                      role:
+                        $ref: '#/components/schemas/RoleBasic'
+                      permission:
+                        $ref: '#/components/schemas/PermissionBasic'
+                      revoked_at:
+                        type: string
+                        format: date-time
+                        example: "2025-01-10T10:30:00Z"
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          description: El rol no tiene este permiso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "El rol no tiene este permiso asignado"
+                tenant_id: 1
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+  /api/permissions:
+    get:
+      tags: [Permisos]
+      summary: Listar permisos
+      description: |
+        Obtiene una lista paginada de permisos con opciones de filtrado y búsqueda.
+        
+        **Permisos requeridos:** `view-permissions`
+      parameters:
+        - name: search
+          in: query
+          description: Buscar por nombre o descripción
+          schema:
+            type: string
+            example: "manage"
+        - name: category
+          in: query
+          description: Filtrar por categoría
+          schema:
+            type: string
+            example: "users"
+        - name: guard
+          in: query
+          description: Filtrar por guard
+          schema:
+            type: string
+            enum: [tenant_sanctum, web]
+            example: "tenant_sanctum"
+        - name: has_roles
+          in: query
+          description: Filtrar permisos con o sin roles asignados
+          schema:
+            type: boolean
+            example: true
+        - name: per_page
+          in: query
+          description: Número de elementos por página (máximo 100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+            example: 25
+        - name: page
+          in: query
+          description: Número de página
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+            example: 1
+      responses:
+        200:
+          description: Lista de permisos obtenida exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Permisos obtenidos exitosamente"
+                  data:
+                    type: object
+                    properties:
+                      current_page:
+                        type: integer
+                        example: 1
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Permission'
+                      first_page_url:
+                        type: string
+                        example: "https://api.erp2025.com/api/permissions?page=1"
+                      from:
+                        type: integer
+                        example: 1
+                      last_page:
+                        type: integer
+                        example: 5
+                      last_page_url:
+                        type: string
+                        example: "https://api.erp2025.com/api/permissions?page=5"
+                      next_page_url:
+                        type: string
+                        nullable: true
+                        example: "https://api.erp2025.com/api/permissions?page=2"
+                      path:
+                        type: string
+                        example: "https://api.erp2025.com/api/permissions"
+                      per_page:
+                        type: integer
+                        example: 15
+                      prev_page_url:
+                        type: string
+                        nullable: true
+                      to:
+                        type: integer
+                        example: 15
+                      total:
+                        type: integer
+                        example: 68
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+    post:
+      tags: [Permisos]
+      summary: Crear nuevo permiso
+      description: |
+        Crea un nuevo permiso en el sistema.
+        
+        **Permisos requeridos:** `manage-permissions`
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePermissionRequest'
+      responses:
+        201:
+          description: Permiso creado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Permiso creado exitosamente"
+                  data:
+                    $ref: '#/components/schemas/Permission'
+                  tenant_id:
+                    type: integer
+                    example: 1
+        400:
+          $ref: '#/components/responses/BadRequest'
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+  /api/permissions/{permission}:
+    get:
+      tags: [Permisos]
+      summary: Obtener permiso específico
+      description: |
+        Obtiene los detalles de un permiso específico incluyendo roles asignados.
+        
+        **Permisos requeridos:** `view-permissions`
+      parameters:
+        - name: permission
+          in: path
+          required: true
+          description: ID del permiso
+          schema:
+            type: integer
+            example: 1
+      responses:
+        200:
+          description: Detalles del permiso obtenidos exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Permiso obtenido exitosamente"
+                  data:
+                    $ref: '#/components/schemas/PermissionDetailed'
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Permisos]
+      summary: Actualizar permiso
+      description: |
+        Actualiza un permiso existente. No se pueden actualizar permisos de sistema.
+        
+        **Permisos requeridos:** `manage-permissions`
+      parameters:
+        - name: permission
+          in: path
+          required: true
+          description: ID del permiso
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePermissionRequest'
+      responses:
+        200:
+          description: Permiso actualizado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Permiso actualizado exitosamente"
+                  data:
+                    $ref: '#/components/schemas/Permission'
+                  tenant_id:
+                    type: integer
+                    example: 1
+        400:
+          $ref: '#/components/responses/BadRequest'
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags: [Permisos]
+      summary: Eliminar permiso
+      description: |
+        Elimina un permiso del sistema. No se pueden eliminar permisos de sistema o permisos con roles asignados.
+        
+        **Permisos requeridos:** `manage-permissions`
+      parameters:
+        - name: permission
+          in: path
+          required: true
+          description: ID del permiso
+          schema:
+            type: integer
+            example: 1
+      responses:
+        200:
+          description: Permiso eliminado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Permiso eliminado exitosamente"
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          description: No se puede eliminar el permiso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "No se puede eliminar un permiso del sistema"
+                errors:
+                  permission: ["Este permiso no puede ser eliminado"]
+                tenant_id: 1
+
+  /api/user-roles:
+    get:
+      tags: [Usuario-Roles]
+      summary: Listar usuarios con sus roles
+      description: |
+        Obtiene una lista paginada de usuarios con sus roles y permisos asignados.
+        
+        **Permisos requeridos:** `view-user-roles`
+      parameters:
+        - name: search
+          in: query
+          description: Buscar por nombre o email de usuario
+          schema:
+            type: string
+            example: "john"
+        - name: role
+          in: query
+          description: Filtrar por nombre de rol
+          schema:
+            type: string
+            example: "admin"
+        - name: status
+          in: query
+          description: Filtrar por estado del usuario
+          schema:
+            type: string
+            enum: [active, inactive]
+            example: "active"
+        - name: per_page
+          in: query
+          description: Número de elementos por página (máximo 100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+            example: 20
+        - name: page
+          in: query
+          description: Número de página
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+            example: 1
+      responses:
+        200:
+          description: Lista de usuarios con roles obtenida exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Usuarios con roles obtenidos exitosamente"
+                  data:
+                    type: object
+                    properties:
+                      current_page:
+                        type: integer
+                        example: 1
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/UserWithRoles'
+                      first_page_url:
+                        type: string
+                        example: "https://api.erp2025.com/api/user-roles?page=1"
+                      from:
+                        type: integer
+                        example: 1
+                      last_page:
+                        type: integer
+                        example: 8
+                      last_page_url:
+                        type: string
+                        example: "https://api.erp2025.com/api/user-roles?page=8"
+                      next_page_url:
+                        type: string
+                        nullable: true
+                        example: "https://api.erp2025.com/api/user-roles?page=2"
+                      path:
+                        type: string
+                        example: "https://api.erp2025.com/api/user-roles"
+                      per_page:
+                        type: integer
+                        example: 15
+                      prev_page_url:
+                        type: string
+                        nullable: true
+                      to:
+                        type: integer
+                        example: 15
+                      total:
+                        type: integer
+                        example: 114
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+    post:
+      tags: [Usuario-Roles]
+      summary: Asignar rol a usuario
+      description: |
+        Asigna un rol específico a un usuario.
+        
+        **Permisos requeridos:** `manage-user-roles`
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id:
+                  type: integer
+                  description: ID del usuario
+                  example: 15
+                role_id:
+                  type: integer
+                  description: ID del rol
+                  example: 3
+              required:
+                - user_id
+                - role_id
+      responses:
+        201:
+          description: Rol asignado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Rol asignado exitosamente"
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        $ref: '#/components/schemas/UserBasic'
+                      role:
+                        $ref: '#/components/schemas/RoleBasic'
+                      assigned_at:
+                        type: string
+                        format: date-time
+                        example: "2025-01-10T10:30:00Z"
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          description: El usuario ya tiene este rol
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "El usuario ya tiene asignado este rol"
+                tenant_id: 1
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+  /api/user-roles/{user}:
+    get:
+      tags: [Usuario-Roles]
+      summary: Obtener roles y permisos de usuario
+      description: |
+        Obtiene todos los roles y permisos de un usuario específico.
+        
+        **Permisos requeridos:** `view-user-roles`
+      parameters:
+        - name: user
+          in: path
+          required: true
+          description: ID del usuario
+          schema:
+            type: integer
+            example: 15
+      responses:
+        200:
+          description: Roles y permisos del usuario obtenidos exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Roles y permisos del usuario obtenidos exitosamente"
+                  data:
+                    $ref: '#/components/schemas/UserRolesPermissionsDetailed'
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          description: Usuario no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "Usuario no encontrado"
+                tenant_id: 1
+
+    put:
+      tags: [Usuario-Roles]
+      summary: Actualizar roles de usuario
+      description: |
+        Actualiza la lista completa de roles asignados a un usuario (reemplaza roles existentes).
+        No se pueden modificar roles de super administrador por el propio usuario.
+        
+        **Permisos requeridos:** `manage-user-roles`
+      parameters:
+        - name: user
+          in: path
+          required: true
+          description: ID del usuario
+          schema:
+            type: integer
+            example: 15
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                roles:
+                  type: array
+                  description: Array de IDs de roles
+                  items:
+                    type: integer
+                  example: [2, 5, 8]
+              required:
+                - roles
+      responses:
+        200:
+          description: Roles de usuario actualizados exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Roles de usuario actualizados exitosamente"
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        $ref: '#/components/schemas/UserBasic'
+                      roles:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/RoleBasic'
+                      updated_at:
+                        type: string
+                        format: date-time
+                        example: "2025-01-10T10:30:00Z"
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          description: Sin permisos o auto-modificación restringida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "No puedes modificar tus propios roles de super administrador"
+                tenant_id: 1
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags: [Usuario-Roles]
+      summary: Revocar todos los roles de usuario
+      description: |
+        Revoca todos los roles asignados a un usuario.
+        
+        **Permisos requeridos:** `manage-user-roles`
+      parameters:
+        - name: user
+          in: path
+          required: true
+          description: ID del usuario
+          schema:
+            type: integer
+            example: 15
+      responses:
+        200:
+          description: Todos los roles revocados exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Todos los roles revocados exitosamente"
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+
+  /api/user-roles/{user}/roles/{role}:
+    delete:
+      tags: [Usuario-Roles]
+      summary: Revocar rol específico de usuario
+      description: |
+        Revoca un rol específico de un usuario manteniendo otros roles asignados.
+        
+        **Permisos requeridos:** `manage-user-roles`
+      parameters:
+        - name: user
+          in: path
+          required: true
+          description: ID del usuario
+          schema:
+            type: integer
+            example: 15
+        - name: role
+          in: path
+          required: true
+          description: ID del rol
+          schema:
+            type: integer
+            example: 3
+      responses:
+        200:
+          description: Rol revocado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Rol 'editor' revocado exitosamente del usuario Juan Pérez"
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        $ref: '#/components/schemas/UserBasic'
+                      remaining_roles:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/RoleBasic'
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          description: El usuario no tiene este rol
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "El usuario no tiene asignado este rol"
+                tenant_id: 1
+
+  /api/user-roles/{user}/permissions:
+    post:
+      tags: [Usuario-Roles]
+      summary: Asignar permiso directo a usuario
+      description: |
+        Asigna un permiso específico directamente a un usuario (no a través de roles).
+        
+        **Permisos requeridos:** `manage-user-roles`
+      parameters:
+        - name: user
+          in: path
+          required: true
+          description: ID del usuario
+          schema:
+            type: integer
+            example: 15
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                permission_id:
+                  type: integer
+                  description: ID del permiso
+                  example: 7
+              required:
+                - permission_id
+      responses:
+        201:
+          description: Permiso asignado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Permiso asignado directamente al usuario"
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        $ref: '#/components/schemas/UserBasic'
+                      permission:
+                        $ref: '#/components/schemas/PermissionBasic'
+                      assigned_at:
+                        type: string
+                        format: date-time
+                        example: "2025-01-10T10:30:00Z"
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          description: El usuario ya tiene este permiso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "El usuario ya tiene este permiso (directo o vía rol)"
+                tenant_id: 1
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags: [Usuario-Roles]
+      summary: Revocar permiso directo de usuario
+      description: |
+        Revoca un permiso específico asignado directamente a un usuario.
+        No revoca permisos obtenidos a través de roles.
+        
+        **Permisos requeridos:** `manage-user-roles`
+      parameters:
+        - name: user
+          in: path
+          required: true
+          description: ID del usuario
+          schema:
+            type: integer
+            example: 15
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                permission_id:
+                  type: integer
+                  description: ID del permiso
+                  example: 7
+              required:
+                - permission_id
+      responses:
+        200:
+          description: Permiso revocado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Permiso revocado directamente del usuario"
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        $ref: '#/components/schemas/UserBasic'
+                      permission:
+                        $ref: '#/components/schemas/PermissionBasic'
+                      revoked_at:
+                        type: string
+                        format: date-time
+                        example: "2025-01-10T10:30:00Z"
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          description: El usuario no tiene este permiso asignado directamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "El usuario no tiene este permiso asignado directamente"
+                tenant_id: 1
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+  /api/departments:
+    get:
+      tags: [Departamentos]
+      summary: Listar departamentos
+      description: |
+        Obtiene una lista paginada de departamentos con opciones de filtrado y jerarquía.
+        
+        **Permisos requeridos:** `view-departments`
+      parameters:
+        - name: search
+          in: query
+          description: Buscar por nombre, código o descripción
+          schema:
+            type: string
+            example: "contabilidad"
+        - name: parent_id
+          in: query
+          description: Filtrar por departamento padre
+          schema:
+            type: integer
+            example: 1
+        - name: manager_id
+          in: query
+          description: Filtrar por gerente
+          schema:
+            type: integer
+            example: 5
+        - name: is_active
+          in: query
+          description: Filtrar por estado activo
+          schema:
+            type: boolean
+            example: true
+        - name: with_hierarchy
+          in: query
+          description: Incluir jerarquía completa (sin paginación)
+          schema:
+            type: boolean
+            example: false
+        - name: per_page
+          in: query
+          description: Número de elementos por página (máximo 100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+      responses:
+        200:
+          description: Lista de departamentos obtenida exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Departamentos obtenidos exitosamente"
+                  data:
+                    type: object
+                    properties:
+                      current_page:
+                        type: integer
+                        example: 1
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Department'
+                      per_page:
+                        type: integer
+                        example: 15
+                      total:
+                        type: integer
+                        example: 25
+                  tenant_id:
+                    type: integer
+                    example: 1
+        401:
+          $ref: '#/components/responses/Unauthorized'
+        403:
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      tags: [Departamentos]
+      summary: Crear departamento
+      description: |
+        Crea un nuevo departamento en la organización.
+        
+        **Permisos requeridos:** `manage-departments`
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDepartmentRequest'
+      responses:
+        201:
+          description: Departamento creado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Departamento creado exitosamente"
+                  data:
+                    $ref: '#/components/schemas/DepartmentDetailed'
+                  tenant_id:
+                    type: integer
+                    example: 1
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+  /api/departments/{department}:
+    get:
+      tags: [Departamentos]
+      summary: Obtener departamento
+      description: |
+        Obtiene detalles de un departamento específico incluyendo usuarios y posiciones.
+        
+        **Permisos requeridos:** `view-departments`
+      parameters:
+        - name: department
+          in: path
+          required: true
+          description: ID del departamento
+          schema:
+            type: integer
+      responses:
+        200:
+          description: Departamento obtenido exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Departamento obtenido exitosamente"
+                  data:
+                    $ref: '#/components/schemas/DepartmentDetailed'
+                  tenant_id:
+                    type: integer
+                    example: 1
+        404:
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Departamentos]
+      summary: Actualizar departamento
+      description: |
+        Actualiza un departamento existente.
+        
+        **Permisos requeridos:** `manage-departments`
+      parameters:
+        - name: department
+          in: path
+          required: true
+          description: ID del departamento
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDepartmentRequest'
+      responses:
+        200:
+          description: Departamento actualizado exitosamente
+        422:
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags: [Departamentos]
+      summary: Eliminar departamento
+      description: |
+        Elimina un departamento. No se pueden eliminar departamentos con subdepartamentos o usuarios asignados.
+        
+        **Permisos requeridos:** `manage-departments`
+      parameters:
+        - name: department
+          in: path
+          required: true
+          description: ID del departamento
+          schema:
+            type: integer
+      responses:
+        200:
+          description: Departamento eliminado exitosamente
+        409:
+          description: No se puede eliminar el departamento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    SanctumAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Autenticación usando Laravel Sanctum con guard 'tenant_sanctum'.
+        
+        Para obtener un token de acceso, utilice el endpoint de autenticación
+        de su aplicación con credenciales válidas.
+
+  schemas:
+    Role:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "admin"
+        description:
+          type: string
+          nullable: true
+          example: "Administrador del sistema"
+        guard_name:
+          type: string
+          example: "tenant_sanctum"
+        is_system:
+          type: boolean
+          example: false
+        permissions_count:
+          type: integer
+          example: 15
+        users_count:
+          type: integer
+          example: 3
+        created_at:
+          type: string
+          format: date-time
+          example: "2025-01-10T08:30:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2025-01-10T10:15:00Z"
+      required:
+        - id
+        - name
+        - guard_name
+
+    RoleBasic:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "admin"
+        description:
+          type: string
+          nullable: true
+          example: "Administrador del sistema"
+      required:
+        - id
+        - name
+
+    RoleDetailed:
+      allOf:
+        - $ref: '#/components/schemas/Role'
+        - type: object
+          properties:
+            permissions:
+              type: array
+              items:
+                $ref: '#/components/schemas/PermissionBasic'
+            users:
+              type: array
+              items:
+                $ref: '#/components/schemas/UserBasic'
+
+    Permission:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "manage-users"
+        display_name:
+          type: string
+          example: "Gestionar Usuarios"
+        description:
+          type: string
+          nullable: true
+          example: "Permite crear, editar y eliminar usuarios"
+        category:
+          type: string
+          nullable: true
+          example: "users"
+        guard_name:
+          type: string
+          example: "tenant_sanctum"
+        is_system:
+          type: boolean
+          example: false
+        roles_count:
+          type: integer
+          example: 2
+        created_at:
+          type: string
+          format: date-time
+          example: "2025-01-10T08:30:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2025-01-10T08:30:00Z"
+      required:
+        - id
+        - name
+        - guard_name
+
+    PermissionBasic:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "manage-users"
+        display_name:
+          type: string
+          example: "Gestionar Usuarios"
+        description:
+          type: string
+          nullable: true
+          example: "Permite crear, editar y eliminar usuarios"
+      required:
+        - id
+        - name
+
+    PermissionDetailed:
+      allOf:
+        - $ref: '#/components/schemas/Permission'
+        - type: object
+          properties:
+            roles:
+              type: array
+              items:
+                $ref: '#/components/schemas/RoleBasic'
+
+    UserBasic:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 15
+        name:
+          type: string
+          example: "Juan Pérez"
+        email:
+          type: string
+          format: email
+          example: "juan.perez@empresa.com"
+      required:
+        - id
+        - name
+        - email
+
+    UserWithRoles:
+      allOf:
+        - $ref: '#/components/schemas/UserBasic'
+        - type: object
+          properties:
+            is_active:
+              type: boolean
+              example: true
+            roles_count:
+              type: integer
+              example: 2
+            roles:
+              type: array
+              items:
+                $ref: '#/components/schemas/RoleBasic'
+            permissions:
+              type: array
+              items:
+                $ref: '#/components/schemas/PermissionBasic'
+            created_at:
+              type: string
+              format: date-time
+              example: "2025-01-05T09:00:00Z"
+            updated_at:
+              type: string
+              format: date-time
+              example: "2025-01-10T10:30:00Z"
+
+    UserRolesPermissionsDetailed:
+      type: object
+      properties:
+        user:
+          allOf:
+            - $ref: '#/components/schemas/UserBasic'
+            - type: object
+              properties:
+                is_active:
+                  type: boolean
+                  example: true
+        roles:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/RoleBasic'
+              - type: object
+                properties:
+                  permissions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PermissionBasic'
+        permissions:
+          type: object
+          properties:
+            all:
+              type: array
+              description: Todos los permisos del usuario (directos + vía roles)
+              items:
+                $ref: '#/components/schemas/PermissionBasic'
+            direct:
+              type: array
+              description: Permisos asignados directamente al usuario
+              items:
+                $ref: '#/components/schemas/PermissionBasic'
+            via_roles:
+              type: array
+              description: Permisos obtenidos a través de roles
+              items:
+                $ref: '#/components/schemas/PermissionBasic'
+      required:
+        - user
+        - roles
+        - permissions
+
+    CreateRoleRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Nombre del rol (único, lowercase, guiones)
+          pattern: '^[a-z0-9\-]+$'
+          minLength: 2
+          maxLength: 64
+          example: "content-manager"
+        description:
+          type: string
+          description: Descripción del rol
+          maxLength: 255
+          example: "Gestor de contenidos del sistema"
+        guard_name:
+          type: string
+          description: Guard de autenticación
+          enum: [tenant_sanctum, web]
+          default: tenant_sanctum
+          example: "tenant_sanctum"
+        permissions:
+          type: array
+          description: Array de IDs de permisos a asignar
+          items:
+            type: integer
+          example: [1, 5, 8, 12]
+      required:
+        - name
+
+    UpdateRoleRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Nombre del rol (único, lowercase, guiones)
+          pattern: '^[a-z0-9\-]+$'
+          minLength: 2
+          maxLength: 64
+          example: "senior-content-manager"
+        description:
+          type: string
+          description: Descripción del rol
+          maxLength: 255
+          nullable: true
+          example: "Gestor senior de contenidos con permisos avanzados"
+        permissions:
+          type: array
+          description: Array de IDs de permisos (reemplaza permisos existentes)
+          items:
+            type: integer
+          example: [1, 5, 8, 12, 15, 18]
+
+    CreatePermissionRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Nombre del permiso (único, lowercase, guiones)
+          pattern: '^[a-z0-9\-]+$'
+          minLength: 2
+          maxLength: 64
+          example: "manage-products"
+        description:
+          type: string
+          description: Descripción del permiso
+          maxLength: 255
+          example: "Permite gestionar productos del catálogo"
+        category:
+          type: string
+          description: Categoría del permiso para agrupación
+          maxLength: 64
+          example: "products"
+        guard_name:
+          type: string
+          description: Guard de autenticación
+          enum: [tenant_sanctum, web]
+          default: tenant_sanctum
+          example: "tenant_sanctum"
+        roles:
+          type: array
+          description: Array de IDs de roles a asignar
+          items:
+            type: integer
+          example: [2, 5]
+      required:
+        - name
+
+    UpdatePermissionRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Nombre del permiso (único, lowercase, guiones)
+          pattern: '^[a-z0-9\-]+$'
+          minLength: 2
+          maxLength: 64
+          example: "manage-all-products"
+        description:
+          type: string
+          description: Descripción del permiso
+          maxLength: 255
+          nullable: true
+          example: "Permite gestionar todos los productos sin restricciones"
+        category:
+          type: string
+          description: Categoría del permiso para agrupación
+          maxLength: 64
+          nullable: true
+          example: "products"
+        roles:
+          type: array
+          description: Array de IDs de roles (reemplaza roles existentes)
+          items:
+            type: integer
+          example: [1, 2, 5]
+
+    Department:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "Contabilidad"
+        code:
+          type: string
+          example: "CONT01"
+        description:
+          type: string
+          nullable: true
+          example: "Departamento de contabilidad y finanzas"
+        hierarchy:
+          type: string
+          example: "Administración > Contabilidad"
+        manager:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+              example: 5
+            name:
+              type: string
+              example: "Juan Pérez"
+            email:
+              type: string
+              example: "juan.perez@empresa.com"
+        parent_id:
+          type: integer
+          nullable: true
+          example: 2
+        cost_center_code:
+          type: string
+          nullable: true
+          example: "CC001"
+        budget:
+          type: number
+          nullable: true
+          example: 50000.00
+        is_active:
+          type: boolean
+          example: true
+        users_count:
+          type: integer
+          example: 8
+        positions_count:
+          type: integer
+          example: 3
+        employee_summary:
+          type: object
+          properties:
+            direct:
+              type: integer
+              example: 8
+            active_direct:
+              type: integer
+              example: 7
+            total_with_subdepartments:
+              type: integer
+              example: 15
+        created_at:
+          type: string
+          format: date-time
+          example: "2025-01-10T08:30:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2025-01-10T10:15:00Z"
+      required:
+        - id
+        - name
+        - code
+        - is_active
+
+    DepartmentDetailed:
+      allOf:
+        - $ref: '#/components/schemas/Department'
+        - type: object
+          properties:
+            parent:
+              type: object
+              nullable: true
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+                code:
+                  type: string
+            children:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+                  code:
+                    type: string
+                  users_count:
+                    type: integer
+                  is_active:
+                    type: boolean
+            users:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+                  email:
+                    type: string
+                  employee_code:
+                    type: string
+                  position:
+                    type: string
+                  is_active:
+                    type: boolean
+            positions:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+                  code:
+                    type: string
+                  level:
+                    type: string
+                  users_count:
+                    type: integer
+                  is_active:
+                    type: boolean
+            settings:
+              type: object
+              nullable: true
+
+    CreateDepartmentRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Nombre del departamento
+          maxLength: 255
+          example: "Recursos Humanos"
+        code:
+          type: string
+          description: Código único del departamento (opcional, se genera automáticamente)
+          maxLength: 20
+          example: "RRHH01"
+        description:
+          type: string
+          description: Descripción del departamento
+          maxLength: 1000
+          example: "Departamento encargado de la gestión del talento humano"
+        manager_id:
+          type: integer
+          description: ID del usuario que será gerente del departamento
+          example: 5
+        parent_id:
+          type: integer
+          description: ID del departamento padre
+          example: 1
+        cost_center_code:
+          type: string
+          description: Código del centro de costos
+          maxLength: 50
+          example: "CC-RRHH"
+        budget:
+          type: number
+          description: Presupuesto asignado al departamento
+          minimum: 0
+          example: 75000.00
+        settings:
+          type: object
+          description: Configuraciones adicionales del departamento
+          example:
+            max_employees: 20
+            requires_approval: true
+        is_active:
+          type: boolean
+          description: Estado del departamento
+          default: true
+          example: true
+      required:
+        - name
+
+    UpdateDepartmentRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Nombre del departamento
+          maxLength: 255
+          example: "Recursos Humanos Actualizado"
+        code:
+          type: string
+          description: Código único del departamento
+          maxLength: 20
+          example: "RRHH02"
+        description:
+          type: string
+          description: Descripción del departamento
+          maxLength: 1000
+          nullable: true
+          example: "Departamento de gestión de talento humano y desarrollo organizacional"
+        manager_id:
+          type: integer
+          description: ID del usuario que será gerente del departamento
+          nullable: true
+          example: 7
+        parent_id:
+          type: integer
+          description: ID del departamento padre
+          nullable: true
+          example: 2
+        cost_center_code:
+          type: string
+          description: Código del centro de costos
+          maxLength: 50
+          nullable: true
+          example: "CC-RRHH-02"
+        budget:
+          type: number
+          description: Presupuesto asignado al departamento
+          minimum: 0
+          nullable: true
+          example: 85000.00
+        settings:
+          type: object
+          description: Configuraciones adicionales del departamento
+          nullable: true
+          example:
+            max_employees: 25
+            requires_approval: true
+            overtime_allowed: false
+        is_active:
+          type: boolean
+          description: Estado del departamento
+          example: true
+      required:
+        - name
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "Error en la operación"
+        errors:
+          type: object
+          additionalProperties: true
+          example:
+            field1: ["Error específico del campo 1"]
+            field2: ["Error específico del campo 2"]
+        tenant_id:
+          type: integer
+          example: 1
+      required:
+        - success
+        - message
+
+  responses:
+    Unauthorized:
+      description: No autenticado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            message: "No autenticado"
+            tenant_id: 1
+
+    Forbidden:
+      description: Sin permisos suficientes
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            message: "No tienes permisos para realizar esta acción"
+            tenant_id: 1
+
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            message: "Recurso no encontrado"
+            tenant_id: 1
+
+    BadRequest:
+      description: Petición incorrecta
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            message: "Petición incorrecta"
+            tenant_id: 1
+
+    ValidationError:
+      description: Error de validación
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            message: "Los datos proporcionados no son válidos"
+            errors:
+              name: ["El campo nombre es obligatorio"]
+              email: ["El formato del email no es válido"]
+            tenant_id: 1
