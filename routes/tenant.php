@@ -235,11 +235,11 @@ Route::middleware([
     
     // ===== API DE PLAN DE CUENTAS CONTABLES =====
     Route::prefix('api/v1')->name('api.v1.')->group(function () {
-        
+
         // Chart Accounts API
         Route::apiResource('chart-accounts', \App\Http\Controllers\Api\V1\Tenant\ChartAccountController::class)
             ->parameters(['chart-accounts' => 'chartAccount']);
-        
+
         // Rutas adicionales para ChartAccount
         Route::prefix('chart-accounts')->name('chart-accounts.')->group(function () {
             Route::get('/tree', [\App\Http\Controllers\Api\V1\Tenant\ChartAccountController::class, 'tree'])
@@ -247,7 +247,22 @@ Route::middleware([
             Route::get('/{chartAccount}/hierarchy', [\App\Http\Controllers\Api\V1\Tenant\ChartAccountController::class, 'hierarchy'])
                 ->name('hierarchy');
         });
-        
+
+        // ===== FACTURAS / INVOICES =====
+        Route::prefix('invoices')->name('invoices.')->group(function () {
+            Route::get('/',          [\App\Http\Controllers\Tenant\InvoiceController::class, 'index'])->name('index');
+            Route::post('/',         [\App\Http\Controllers\Tenant\InvoiceController::class, 'store'])->name('store');
+            Route::get('/statistics',[\App\Http\Controllers\Tenant\InvoiceController::class, 'statistics'])->name('statistics');
+            Route::get('/{invoice}', [\App\Http\Controllers\Tenant\InvoiceController::class, 'show'])->name('show');
+            Route::put('/{invoice}', [\App\Http\Controllers\Tenant\InvoiceController::class, 'update'])->name('update');
+
+            // Acciones de estado
+            Route::post('/{invoice}/send',        [\App\Http\Controllers\Tenant\InvoiceController::class, 'send'])->name('send');
+            Route::post('/{invoice}/payment',     [\App\Http\Controllers\Tenant\InvoiceController::class, 'addPayment'])->name('payment');
+            Route::post('/{invoice}/cancel',      [\App\Http\Controllers\Tenant\InvoiceController::class, 'cancel'])->name('cancel');
+            Route::post('/{invoice}/void',        [\App\Http\Controllers\Tenant\InvoiceController::class, 'void'])->name('void');
+        });
+
     });
-    
+
 });
