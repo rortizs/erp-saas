@@ -16,6 +16,18 @@ class Tenant extends BaseTenant implements TenantWithDatabase
         'id',
         'plan',
         'data',
+        'fel_usuario_api',
+        'fel_llave_api',
+        'fel_usuario_firma',
+        'fel_llave_firma',
+        'fel_nit',
+        'fel_razon_social',
+        'fel_nombre_comercial',
+        'fel_direccion',
+        'fel_codigo_establecimiento',
+        'fel_codigo_escenario',
+        'fel_tipo_frase',
+        'fel_afiliacion_iva',
     ];
 
     protected $casts = [
