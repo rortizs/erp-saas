@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use App\Http\Controllers\Tenant\AuthController;
+use App\Http\Controllers\Tenant\PosController;
 
 /*
 |--------------------------------------------------------------------------
@@ -61,28 +62,14 @@ Route::middleware([
         
         // Rutas del módulo POS
         Route::prefix('pos')->name('pos.')->group(function () {
-        Route::get('/sales', function () {
-            return response()->json([
-                'module' => 'POS Sales',
-                'tenant' => tenant('id'),
-                'available_endpoints' => ['/pos/sales', '/pos/products', '/pos/customers']
-            ]);
-        })->name('sales');
-        
-        Route::get('/products', function () {
-            return response()->json([
-                'module' => 'POS Products',
-                'tenant' => tenant('id')
-            ]);
-        })->name('products');
-        
-        Route::get('/customers', function () {
-            return response()->json([
-                'module' => 'POS Customers',
-                'tenant' => tenant('id')
-            ]);
-        })->name('customers');
-    });
+            Route::get('/products',              [PosController::class, 'products'])->name('products');
+            Route::get('/customers',             [PosController::class, 'customers'])->name('customers');
+            Route::get('/sales',                 [PosController::class, 'sales'])->name('sales');
+            Route::post('/sales',                [PosController::class, 'store'])->name('store');
+            Route::get('/sales/{id}',            [PosController::class, 'show'])->name('show');
+            Route::post('/sales/{id}/cancel',    [PosController::class, 'cancel'])->name('cancel');
+            Route::get('/statistics',            [PosController::class, 'statistics'])->name('statistics');
+        });
     
     // Rutas del módulo de contabilidad
     Route::prefix('accounting')->name('accounting.')->group(function () {
