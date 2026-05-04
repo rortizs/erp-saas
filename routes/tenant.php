@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use App\Http\Controllers\Tenant\AuthController;
+use App\Http\Controllers\Tenant\PosController;
 
 /*
 |--------------------------------------------------------------------------
@@ -61,28 +62,14 @@ Route::middleware([
         
         // Rutas del módulo POS
         Route::prefix('pos')->name('pos.')->group(function () {
-        Route::get('/sales', function () {
-            return response()->json([
-                'module' => 'POS Sales',
-                'tenant' => tenant('id'),
-                'available_endpoints' => ['/pos/sales', '/pos/products', '/pos/customers']
-            ]);
-        })->name('sales');
-        
-        Route::get('/products', function () {
-            return response()->json([
-                'module' => 'POS Products',
-                'tenant' => tenant('id')
-            ]);
-        })->name('products');
-        
-        Route::get('/customers', function () {
-            return response()->json([
-                'module' => 'POS Customers',
-                'tenant' => tenant('id')
-            ]);
-        })->name('customers');
-    });
+            Route::get('/products',              [PosController::class, 'products'])->name('products');
+            Route::get('/customers',             [PosController::class, 'customers'])->name('customers');
+            Route::get('/sales',                 [PosController::class, 'sales'])->name('sales');
+            Route::post('/sales',                [PosController::class, 'store'])->name('store');
+            Route::get('/sales/{id}',            [PosController::class, 'show'])->name('show');
+            Route::post('/sales/{id}/cancel',    [PosController::class, 'cancel'])->name('cancel');
+            Route::get('/statistics',            [PosController::class, 'statistics'])->name('statistics');
+        });
     
     // Rutas del módulo de contabilidad
     Route::prefix('accounting')->name('accounting.')->group(function () {
@@ -235,11 +222,11 @@ Route::middleware([
     
     // ===== API DE PLAN DE CUENTAS CONTABLES =====
     Route::prefix('api/v1')->name('api.v1.')->group(function () {
-        
+
         // Chart Accounts API
         Route::apiResource('chart-accounts', \App\Http\Controllers\Api\V1\Tenant\ChartAccountController::class)
             ->parameters(['chart-accounts' => 'chartAccount']);
-        
+
         // Rutas adicionales para ChartAccount
         Route::prefix('chart-accounts')->name('chart-accounts.')->group(function () {
             Route::get('/tree', [\App\Http\Controllers\Api\V1\Tenant\ChartAccountController::class, 'tree'])
@@ -247,7 +234,22 @@ Route::middleware([
             Route::get('/{chartAccount}/hierarchy', [\App\Http\Controllers\Api\V1\Tenant\ChartAccountController::class, 'hierarchy'])
                 ->name('hierarchy');
         });
-        
+
+        // ===== FACTURAS / INVOICES =====
+        Route::prefix('invoices')->name('invoices.')->group(function () {
+            Route::get('/',          [\App\Http\Controllers\Tenant\InvoiceController::class, 'index'])->name('index');
+            Route::post('/',         [\App\Http\Controllers\Tenant\InvoiceController::class, 'store'])->name('store');
+            Route::get('/statistics',[\App\Http\Controllers\Tenant\InvoiceController::class, 'statistics'])->name('statistics');
+            Route::get('/{invoice}', [\App\Http\Controllers\Tenant\InvoiceController::class, 'show'])->name('show');
+            Route::put('/{invoice}', [\App\Http\Controllers\Tenant\InvoiceController::class, 'update'])->name('update');
+
+            // Acciones de estado
+            Route::post('/{invoice}/send',        [\App\Http\Controllers\Tenant\InvoiceController::class, 'send'])->name('send');
+            Route::post('/{invoice}/payment',     [\App\Http\Controllers\Tenant\InvoiceController::class, 'addPayment'])->name('payment');
+            Route::post('/{invoice}/cancel',      [\App\Http\Controllers\Tenant\InvoiceController::class, 'cancel'])->name('cancel');
+            Route::post('/{invoice}/void',        [\App\Http\Controllers\Tenant\InvoiceController::class, 'void'])->name('void');
+        });
+
     });
-    
+
 });
